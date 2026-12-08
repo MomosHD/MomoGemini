@@ -5,10 +5,6 @@ st.title("MomoGemini")
 
 client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
-if not api_key:
-    st.info("Abre el menú lateral (flecha arriba a la izquierda) y pega tu API Key.")
-    st.stop()
-
 client = genai.Client(api_key=api_key)
 
 if "mensajes" not in st.session_state:
