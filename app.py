@@ -19,7 +19,7 @@ if prompt := st.chat_input("Escribe tu mensaje aquí..."):
 
     with st.chat_message("assistant"):
         respuesta = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             contents=prompt
         )
         st.markdown(respuesta.text)
