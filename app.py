@@ -18,9 +18,10 @@ if prompt := st.chat_input("Escribe tu mensaje aquí..."):
         st.markdown(prompt)
 
     with st.chat_message("assistant"):
+        historial = "\n".join([f"{m['rol']}: {m['contenido']}" for m in st.session_state.mensajes])
         respuesta = client.models.generate_content(
             model="gemini-3.5-flash-lite",
-            contents=prompt
+            contents=historial
         )
         st.markdown(respuesta.text)
 
