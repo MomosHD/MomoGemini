@@ -27,7 +27,6 @@ def obtener_momos_disponibles():
     return set()
 
 DISPONIBLES = obtener_momos_disponibles()
-st.caption(f"DEBUG -> API: {API_URL} | Encontrados: {len(DISPONIBLES)} | Ejemplo: {list(DISPONIBLES)[:5]}")
 
 def _reemplazar_momos(texto, tamano=24):
     if not isinstance(texto, str) or not DISPONIBLES:
@@ -70,12 +69,12 @@ if "mensajes" not in st.session_state:
 
 for msg in st.session_state.mensajes:
     with st.chat_message(msg["rol"]):
-        st.markdown(msg["contenido"])
+        st.markdown(_reemplazar_momos(msg["contenido"]), unsafe_allow_html=True)
 
 if prompt := st.chat_input("Escribe tu mensaje aquí..."):
     st.session_state.mensajes.append({"rol": "user", "contenido": prompt})
     with st.chat_message("user"):
-        st.markdown(prompt)
+        st.markdown(_reemplazar_momos(prompt), unsafe_allow_html=True)
 
     with st.chat_message("assistant"):
         historial = "\n".join([f"{m['rol']}: {m['contenido']}" for m in st.session_state.mensajes])
@@ -83,6 +82,6 @@ if prompt := st.chat_input("Escribe tu mensaje aquí..."):
             model="gemini-3.5-flash-lite",
             contents=historial
         )
-        st.markdown(respuesta.text)
+        st.markdown(_reemplazar_momos(respuesta.text), unsafe_allow_html=True)
 
     st.session_state.mensajes.append({"rol": "assistant", "contenido": respuesta.text})
