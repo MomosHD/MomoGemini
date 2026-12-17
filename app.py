@@ -27,6 +27,7 @@ def obtener_momos_disponibles():
     return set()
 
 DISPONIBLES = obtener_momos_disponibles()
+st.caption(f"DEBUG -> API: {API_URL} | Encontrados: {len(DISPONIBLES)} | Ejemplo: {list(DISPONIBLES)[:5]}")
 
 def _reemplazar_momos(texto, tamano=24):
     if not isinstance(texto, str) or not DISPONIBLES:
