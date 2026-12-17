@@ -2,15 +2,19 @@ import requests
 import streamlit as st
 import streamlit.components.v1 as components
 from google import genai
+from streamlit.delta_generator import DeltaGenerator
 
 USUARIO = "momoshd"
 REPO = "Momos-Painted"
 RAMA = "main"      # Cambia a "master" si tu rama principal se llama master
-CARPETA = "master" # Cambia a "" si los PNG están en la raíz y no dentro de master/
+CARPETA = "master" # Cambia a "" si los PNG están en la raíz (sin carpeta master)
+
+HOST_RAW = "raw." + "githubusercontent.com"
+HOST_API = "api." + "github.com"
 
 RUTA = f"{RAMA}/{CARPETA}".strip("/")
-BASE_URL = f"https://githubusercontent.com{USUARIO}/{REPO}/{RUTA}"
-API_URL = f"https://github.com{USUARIO}/{REPO}/contents/{CARPETA}?ref={RAMA}"
+BASE_URL = f"https://{HOST_RAW}/{USUARIO}/{REPO}/{RUTA}"
+API_URL = f"https://{HOST_API}/repos/{USUARIO}/{REPO}/contents/{CARPETA}?ref={RAMA}"
 
 @st.cache_data(ttl=300)
 def obtener_momos_disponibles():
@@ -33,19 +37,28 @@ def _reemplazar_momos(texto, tamano=24):
         for c in texto
     )
 
-# Intercepta el motor interno de DeltaGenerator (cubre st.markdown, st.write y st.chat_message)
-from streamlit.delta_generator import DeltaGenerator
-
-_orig_dg_markdown = DeltaGenerator.markdown
-def _nuevo_dg_markdown(self, body, *a, **kw):
+_orig_markdown = DeltaGenerator.markdown
+def _nuevo_markdown(self, body, *a, **kw):
     if isinstance(body, str) and DISPONIBLES:
         nuevo = _reemplazar_momos(body)
         if nuevo != body:
             kw["unsafe_allow_html"] = True
-            return _orig_dg_markdown(self, nuevo, *a, **kw)
-    return _orig_dg_markdown(self, body, *a, **kw)
+            return _orig_markdown(self, nuevo, *a, **kw)
+    return _orig_markdown(self, body, *a, **kw)
 
-DeltaGenerator.markdown = _nuevo_dg_markdown
+_orig_write = DeltaGenerator.write
+def _nuevo_write(self, *args, **kwargs):
+    if DISPONIBLES and any(isinstance(a, str) and _reemplazar_momos(a) != a for a in args):
+        for a in args:
+            if isinstance(a, str):
+                _orig_markdown(self, _reemplazar_momos(a), unsafe_allow_html=True)
+            else:
+                _orig_write(self, a, **kwargs)
+        return
+    return _orig_write(self, *args, **kwargs)
+
+DeltaGenerator.markdown = _nuevo_markdown
+DeltaGenerator.write = _nuevo_write
 
 st.title("MomoGemini")
 
