@@ -3,19 +3,16 @@ import streamlit as st
 import streamlit.components.v1 as components
 from google import genai
 
-import requests
-import streamlit as st
-
-USUARIO = "MomosHD"
+USUARIO = "momoshd"
 REPO = "Momos-Painted"
-RAMA = "main"      # Si tu rama principal en Momos-Painted se llama master, cámbialo a "master"
-CARPETA = "master" # Si tus PNG están en la raíz y no dentro de una carpeta master/, pon ""
+RAMA = "main"      # Cambia a "master" si tu rama principal se llama master
+CARPETA = "master" # Cambia a "" si los PNG están en la raíz y no dentro de master/
 
 RUTA = f"{RAMA}/{CARPETA}".strip("/")
 BASE_URL = f"https://githubusercontent.com{USUARIO}/{REPO}/{RUTA}"
 API_URL = f"https://github.com{USUARIO}/{REPO}/contents/{CARPETA}?ref={RAMA}"
 
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=300)
 def obtener_momos_disponibles():
     try:
         res = requests.get(API_URL, timeout=5)
@@ -36,33 +33,19 @@ def _reemplazar_momos(texto, tamano=24):
         for c in texto
     )
 
-def _activar_momos_globales():
-    _orig_markdown = st.markdown
-    st.markdown = lambda body, *a, **kw: _orig_markdown(
-        _reemplazar_momos(body), *a, **({**kw, "unsafe_allow_html": True} if isinstance(body, str) else kw)
-    )
+# Intercepta el motor interno de DeltaGenerator (cubre st.markdown, st.write y st.chat_message)
+from streamlit.delta_generator import DeltaGenerator
 
-    _orig_write = st.write
-    def _nuevo_write(*args, **kwargs):
-        nuevos = [_reemplazar_momos(a) if isinstance(a, str) else a for a in args]
-        if any(isinstance(a, str) and "<img src=" in a for a in nuevos):
-            for n in nuevos:
-                _orig_markdown(n, unsafe_allow_html=True) if isinstance(n, str) else _orig_write(n, **kwargs)
-        else:
-            _orig_write(*args, **kwargs)
-    st.write = _nuevo_write
+_orig_dg_markdown = DeltaGenerator.markdown
+def _nuevo_dg_markdown(self, body, *a, **kw):
+    if isinstance(body, str) and DISPONIBLES:
+        nuevo = _reemplazar_momos(body)
+        if nuevo != body:
+            kw["unsafe_allow_html"] = True
+            return _orig_dg_markdown(self, nuevo, *a, **kw)
+    return _orig_dg_markdown(self, body, *a, **kw)
 
-    # Soporta respuestas en streaming de chat (st.write_stream)
-    if hasattr(st, "write_stream"):
-        _orig_stream = st.write_stream
-        def _nuevo_stream(stream, *args, **kwargs):
-            def _generador():
-                for chunk in stream:
-                    yield _reemplazar_momos(chunk) if isinstance(chunk, str) else chunk
-            return _orig_stream(_generador(), *args, **kwargs)
-        st.write_stream = _nuevo_stream
-
-_activar_momos_globales()
+DeltaGenerator.markdown = _nuevo_dg_markdown
 
 st.title("MomoGemini")
 
