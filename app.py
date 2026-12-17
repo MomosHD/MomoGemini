@@ -1,4 +1,6 @@
 import requests
+import emoji
+import re
 import streamlit as st
 import streamlit.components.v1 as components
 from google import genai
@@ -31,11 +33,30 @@ DISPONIBLES = obtener_momos_disponibles()
 def _reemplazar_momos(texto, tamano=20):
     if not isinstance(texto, str) or not DISPONIBLES:
         return texto
-    return "".join(
-        f'<img src="{BASE_URL}/{ord(c):x}.png" width="{tamano}" style="vertical-align:middle; display:inline; margin:0 2px;">'
-        if f"{ord(c):x}" in DISPONIBLES else c
-        for c in texto
-    )
+
+    def _convertir_bloque(trozo):
+        resultado = []
+        for token in emoji.analyze(trozo, non_emoji=True):
+            if isinstance(token.value, emoji.EmojiMatch):
+                # Une los codepoints con guiones e ignora fe0f/fe0e para coincidir con tus PNG
+                codigos = [
+                    f"{ord(c):x}" for c in token.chars
+                    if f"{ord(c):x}" not in ("fe0f", "fe0e")
+                ]
+                nombre_archivo = "-".join(codigos)
+                if nombre_archivo in DISPONIBLES:
+                    resultado.append(
+                        f'<img src="{BASE_URL}/{nombre_archivo}.png" width="{tamano}" style="vertical-align:middle; display:inline; margin:0 2px;">'
+                    )
+                else:
+                    resultado.append(token.chars)
+            else:
+                resultado.append(token.chars)
+        return "".join(resultado)
+
+    # Respeta los bloques entre comillas invertidas `...` para que no salga HTML escrito
+    partes = re.split(r"(`[^`]+`)", texto)
+    return "".join(p if p.startswith("`") and p.endswith("`") else _convertir_bloque(p) for p in partes)
 
 _orig_markdown = DeltaGenerator.markdown
 def _nuevo_markdown(self, body, *a, **kw):
