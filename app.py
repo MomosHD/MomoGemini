@@ -13,15 +13,17 @@ BASE_URL = f"https://githubusercontent.com{USUARIO}/{REPO}/main/master"
 @st.cache_data(ttl=3600)
 def obtener_momos_disponibles():
   api = f"https://github.com{USUARIO}/{REPO}/contents/master?ref=main"
-  res = requests.get(api)
-  if res.status_code == 200:
-    return {
-        f["name"].replace(".png", "")
-        for f in res.json()
-        if f["name"].endswith(".png")
-    }
+  try:
+    res = requests.get(api, timeout=5)
+    if res.status_code == 200:
+      return {
+          f["name"].replace(".png", "")
+          for f in res.json()
+          if f["name"].endswith(".png")
+      }
+  except Exception:
+    pass
   return set()
-
 
 DISPONIBLES = obtener_momos_disponibles()
 
