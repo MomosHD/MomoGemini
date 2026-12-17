@@ -28,7 +28,7 @@ def obtener_momos_disponibles():
 
 DISPONIBLES = obtener_momos_disponibles()
 
-def _reemplazar_momos(texto, tamano=24):
+def _reemplazar_momos(texto, tamano=20):
     if not isinstance(texto, str) or not DISPONIBLES:
         return texto
     return "".join(
