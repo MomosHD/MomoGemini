@@ -4,92 +4,63 @@ import streamlit.components.v1 as components
 from google import genai
 
 import requests
+import streamlit as st
 
 USUARIO = "MomosHD"
 REPO = "Momos-Painted"
-BASE_URL = f"https://githubusercontent.com{USUARIO}/{REPO}/main/master"
+RAMA = "main"      # Si tu rama principal en Momos-Painted se llama master, cámbialo a "master"
+CARPETA = "master" # Si tus PNG están en la raíz y no dentro de una carpeta master/, pon ""
 
+RUTA = f"{RAMA}/{CARPETA}".strip("/")
+BASE_URL = f"https://githubusercontent.com{USUARIO}/{REPO}/{RUTA}"
+API_URL = f"https://github.com{USUARIO}/{REPO}/contents/{CARPETA}?ref={RAMA}"
 
 @st.cache_data(ttl=3600)
 def obtener_momos_disponibles():
-  api = f"https://github.com{USUARIO}/{REPO}/contents/master?ref=main"
-  try:
-    res = requests.get(api, timeout=5)
-    if res.status_code == 200:
-      return {
-          f["name"].replace(".png", "")
-          for f in res.json()
-          if f["name"].endswith(".png")
-      }
-  except Exception:
-    pass
-  return set()
+    try:
+        res = requests.get(API_URL, timeout=5)
+        if res.status_code == 200:
+            return {f["name"].replace(".png", "").lower() for f in res.json() if f["name"].endswith(".png")}
+    except Exception:
+        pass
+    return set()
 
 DISPONIBLES = obtener_momos_disponibles()
 
-
 def _reemplazar_momos(texto, tamano=24):
-  if not isinstance(texto, str):
-    return texto
-  return "".join(
-      f'<img src="{BASE_URL}/{ord(c):x}.png" width="{tamano}"'
-      ' style="vertical-align:middle; display:inline;">'
-      if f"{ord(c):x}" in DISPONIBLES
-      else c
-      for c in texto
-  )
-
-
-def _activar_momos_globales():
-  # Sobrescribe st.markdown
-  _orig_markdown = st.markdown
-  st.markdown = lambda body, *a, **kw: _orig_markdown(
-      _reemplazar_momos(body),
-      *a,
-      **{**kw, "unsafe_allow_html": True} if isinstance(body, str) else kw,
-  )
-
-  # Sobrescribe st.write
-  _orig_write = st.write
-
-  def _nuevo_write(*args, **kwargs):
-    nuevos = [
-        _reemplazar_momos(a)
-        if isinstance(a, str) and any(f"{ord(c):x}" in DISPONIBLES for c in a)
-        else a
-        for a in args
-    ]
-    if any(isinstance(a, str) and "<img src=" in a for a in nuevos):
-      for n in nuevos:
-        if isinstance(n, str):
-          _orig_markdown(n, unsafe_allow_html=True)
-        else:
-          _orig_write(n, **kwargs)
-    else:
-      _orig_write(*args, **kwargs)
-
-  st.write = _nuevo_write
-
-  # Sobrescribe títulos y avisos
-  for fn_name, size in [
-      ("title", 36),
-      ("header", 28),
-      ("subheader", 24),
-      ("caption", 16),
-      ("success", 22),
-      ("info", 22),
-      ("warning", 22),
-      ("error", 22),
-  ]:
-    orig = getattr(st, fn_name)
-    setattr(
-        st,
-        fn_name,
-        lambda body, *a, _o=orig, _s=size, **kw: _o(
-            _reemplazar_momos(body, _s), *a, **kw
-        ),
+    if not isinstance(texto, str) or not DISPONIBLES:
+        return texto
+    return "".join(
+        f'<img src="{BASE_URL}/{ord(c):x}.png" width="{tamano}" style="vertical-align:middle; display:inline; margin:0 2px;">'
+        if f"{ord(c):x}" in DISPONIBLES else c
+        for c in texto
     )
 
+def _activar_momos_globales():
+    _orig_markdown = st.markdown
+    st.markdown = lambda body, *a, **kw: _orig_markdown(
+        _reemplazar_momos(body), *a, **({**kw, "unsafe_allow_html": True} if isinstance(body, str) else kw)
+    )
+
+    _orig_write = st.write
+    def _nuevo_write(*args, **kwargs):
+        nuevos = [_reemplazar_momos(a) if isinstance(a, str) else a for a in args]
+        if any(isinstance(a, str) and "<img src=" in a for a in nuevos):
+            for n in nuevos:
+                _orig_markdown(n, unsafe_allow_html=True) if isinstance(n, str) else _orig_write(n, **kwargs)
+        else:
+            _orig_write(*args, **kwargs)
+    st.write = _nuevo_write
+
+    # Soporta respuestas en streaming de chat (st.write_stream)
+    if hasattr(st, "write_stream"):
+        _orig_stream = st.write_stream
+        def _nuevo_stream(stream, *args, **kwargs):
+            def _generador():
+                for chunk in stream:
+                    yield _reemplazar_momos(chunk) if isinstance(chunk, str) else chunk
+            return _orig_stream(_generador(), *args, **kwargs)
+        st.write_stream = _nuevo_stream
 
 _activar_momos_globales()
 
