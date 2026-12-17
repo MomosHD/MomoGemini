@@ -4,7 +4,7 @@ import streamlit.components.v1 as components
 from google import genai
 from streamlit.delta_generator import DeltaGenerator
 
-USUARIO = "momoshd"
+USUARIO = "MomosHd"
 REPO = "Momos-Painted"
 RAMA = "main"      # Cambia a "master" si tu rama principal se llama master
 CARPETA = "master" # Cambia a "" si los PNG están en la raíz (sin carpeta master)
